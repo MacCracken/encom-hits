@@ -25,7 +25,7 @@ cyrius build src/main.cyr build/encom-hits
 ./build/encom-hits                            # run from a Linux console
 ```
 
-Requires Cyrius >= 6.7.18. The game draws straight to `/dev/fb0` and reads the keyboard from the terminal it was started in, so run it from a Linux virtual console (Ctrl+Alt+F3, say) as a user who can write `/dev/fb0` (usually the `video` group). Without a framebuffer it still runs and writes a frame to `/tmp/encom-hits.ppm` about once a second; without a terminal it refuses to start.
+Requires Cyrius >= 6.7.24. The game draws straight to `/dev/fb0` and reads the keyboard from the terminal it was started in, so run it from a Linux virtual console (Ctrl+Alt+F3, say) as a user who can write `/dev/fb0` (usually the `video` group). Without a framebuffer it still runs and writes a frame to `/tmp/encom-hits.ppm` about once a second; without a terminal it refuses to start.
 
 ## Screenshots and tests
 
@@ -66,21 +66,21 @@ Neon wireframe on black. No textures, no sprites, no assets. Every pixel is a co
 
 ## Architecture
 
-4,284 lines across 18 source files. Shared engine (framebuffer, drawing, input, glow, AI, grid), a front end (font, scores, screens, play loop), and one module per game.
+4,270 lines across 18 source files. Shared engine (framebuffer, drawing, input, glow, AI, grid), a front end (font, scores, screens, play loop), and one module per game.
 
 ```
 src/
   main.cyr          — Entry, --ppm screenshot mode, main loop (220)
-  engine.cyr        — Framebuffer, /dev/fb0 + PPM output, frame timing (432)
-  draw.cyr          — Bresenham line, hline/vline, rect, pixel (148)
+  engine.cyr        — Framebuffer, /dev/fb0 + PPM output, frame timing (422)
+  draw.cyr          — Bresenham line, hline/vline, rect, pixel (144)
   input.cyr         — Raw mode, escape-sequence parser, terminal restore on signals (349)
   glow.cyr          — Additive neon bloom effect (80)
   text.cyr          — 3x5 bitmap font, A-Z 0-9 and punctuation (135)
   scores.cyr        — High-score file (67)
   screens.cyr       — Splash, menu, title cards, result cards (277)
   play.cyr          — Per-game input and ticks, one frame of play (329)
-  ai.cyr            — Maze A*, Light Cycles lookahead (289)
-  grid.cyr          — Maze generation (iterative backtracker) (193)
+  ai.cyr            — Maze A*, Light Cycles lookahead (288)
+  grid.cyr          — Maze generation (iterative backtracker) (194)
   types.cyr         — Colors, constants, game IDs (95)
   lightcycles.cyr   — Light Cycles (231)
   gridbugs.cyr      — Grid Bugs (255)

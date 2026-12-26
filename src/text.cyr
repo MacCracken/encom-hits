@@ -101,9 +101,9 @@ fn draw_text(fb, text, x, y, color, scale) {
     return 0;
 }
 
-# Digit scratch for draw_number — must be file-scope: a function-local
-# `var X[N]` reserves only one 8-byte slot, so writing 8 slots through it
-# would smash the frame. draw_number does not recurse (it only calls
+# Digit scratch for draw_number: 8 slots of 8 bytes. File-scope, where
+# `var X[N]` is N slots; in a function it reserves N bytes, so writing 8 slots
+# through it would smash the frame. draw_number does not recurse (it only calls
 # draw_char), so a single static is safe.
 var _draw_digits[8];
 

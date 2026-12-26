@@ -9,11 +9,10 @@
 # the /dev/fb0 present path, at the integer scale a 2560x1440 panel gets (6).
 # The frame budget at 60 Hz is 16.7 ms; the project target is under 4 ms.
 #
-# The bench harness is a test-only dependency, included here directly rather
-# than listed in cyrius.cyml, so it never lands in the game binary (the same
-# arrangement as cyrius-polyomino). Only game modules are included, not the
-# front end, so this file also builds against a pre-0.8.3 tree for a
-# before/after comparison.
+# The bench harness is a test-only dependency: cyrius.cyml lists it under
+# [test], so `cyrius deps` vendors and locks it, and it never lands in the game
+# binary. Only game modules are included, not the front end, so this file also
+# builds against a pre-0.8.3 tree for a before/after comparison.
 
 include "lib/bench.cyr"
 
@@ -69,7 +68,7 @@ fn setup_discs() {
 
 fn main(): i64 {
     alloc_init();
-    var fb = alloc(SCREEN_W * (SCREEN_H * 4));
+    var fb = alloc(SCREEN_W * SCREEN_H * 4);
     var i = 0;
 
     var b = bench_new("draw_clear");

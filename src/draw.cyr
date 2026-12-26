@@ -118,18 +118,14 @@ fn draw_filled_rect(fb, x, y, w, h, color) {
 
 # Clear the framebuffer to black.
 fn draw_clear(fb) {
-    # Word-wise clear, not memset: the vendored stdlib memset is a byte-at-a-time
-    # loop (lib/string.cyr), so clearing the 307,200-byte surface cost ~8.3M
-    # instructions on EVERY frame of every game — this is the single hottest
-    # call in the engine (10 call sites, all per-frame). The surface is always
-    # _fb_ptr, which alloc() returns 8-byte aligned, and its size is an exact
-    # multiple of 8, so 64-bit stores are equivalent and run 8x fewer iterations.
-    #
-    # NOTE: the right-nested grouping worked around a cyrius 6.0.x mis-fold of
-    # a chained `enum * enum * literal` (it dropped the first factor → 960, not
-    # 307200). Fixed upstream in cyrius 6.1.37; kept as-is on the pinned toolchain.
+    # Our own loop, not memset: every screen of every game starts here, so it
+    # runs once per frame. The stdlib's memset was a byte loop before cyrius
+    # 6.7.19. It now stores 8 bytes per pass too, but takes a third longer on
+    # this 307,200-byte surface: 95 us against 71 us (cyrius 6.7.24). The surface
+    # is always _fb_ptr, which alloc() returns 8-byte aligned, and its size is an
+    # exact multiple of 8, so 64-bit stores cover it exactly.
     var p = fb;
-    var end = fb + SCREEN_W * (SCREEN_H * 4);
+    var end = fb + SCREEN_W * SCREEN_H * 4;
     while (p < end) {
         store64(p, 0);
         p = p + 8;

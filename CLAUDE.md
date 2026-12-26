@@ -6,7 +6,7 @@
 
 - **Type**: Standalone game binary (Cyrius-native)
 - **License**: GPL-3.0-only
-- **Version**: SemVer, currently 0.8.3 (pre-1.0; 0.6.x→0.9.x for hardening before 1.0.0 release)
+- **Version**: SemVer, currently 0.8.4 (pre-1.0; 0.6.x→0.9.x for hardening before 1.0.0 release)
 - **Version file**: `VERSION` at repo root
 - **Genesis repo**: [agnosticos](https://github.com/MacCracken/agnosticos)
 - **Sister projects**: [cyrius-doom](https://github.com/MacCracken/cyrius-doom) (3D BSP), [cyrius-nba-jam](https://github.com/MacCracken/cyrius-nba-jam) (2D sprites)
@@ -146,7 +146,7 @@ The neon-on-black aesthetic is the brand:
 
 ## Future Phases (not in this repo)
 
-**MCP Voice** — Announcer with digital vocal processing. Requires shravan/naad porting. Pitch down + vocoder + reverb + ring mod. David Warner-style 80s digitized voice.
+**MCP Voice** — Announcer with digital vocal processing. Builds on shravan and naad (both are Cyrius libraries now). Pitch down + vocoder + reverb + ring mod. David Warner-style 80s digitized voice.
 
 **THE GRID** — Fully interactive world. 1982 wireframe mode AND modern mode. joshua provides AI programs as NPCs. This is a world, not a mini-game. Separate repo, separate scope, separate conversation with Disney.
 

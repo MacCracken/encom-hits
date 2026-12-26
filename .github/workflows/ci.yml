@@ -29,16 +29,20 @@ jobs:
           # bare `cyrius deps` resolves the stdlib snapshot correctly.
           CYRIUS_VERSION="$(grep '^cyrius = ' cyrius.cyml | head -1 | sed 's/cyrius = "\(.*\)"/\1/')"
           echo "Installing Cyrius $CYRIUS_VERSION"
-          curl -sSf https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh | \
-            CYRIUS_VERSION="$CYRIUS_VERSION" sh
+          # Download, then run. In `curl … | sh` a failed download is an empty
+          # script, which succeeds, and a later step finds no `cyrius`.
+          curl -sSf --retry 5 --retry-all-errors -o "$RUNNER_TEMP/install.sh" \
+            https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh
+          CYRIUS_VERSION="$CYRIUS_VERSION" sh "$RUNNER_TEMP/install.sh"
           echo "$HOME/.cyrius/bin" >> "$GITHUB_PATH"
 
       - name: Resolve dependencies
         # encom-hits is stdlib-only (no [deps.X] git overrides). `cyrius deps`
-        # vendors the stdlib modules listed in [deps].stdlib from the installed
-        # toolchain snapshot. Since 6.6.x it also (re)writes cyrius.lock with a
-        # sha256 per vendored file; the lock is tracked for reference (same as
-        # cyrius-polyomino) and this step does not `--verify` against it.
+        # vendors the stdlib modules listed in [deps].stdlib and [test].stdlib
+        # from the installed toolchain snapshot. Since 6.6.x it also (re)writes
+        # cyrius.lock with a sha256 per vendored file; the lock is tracked for
+        # reference (same as cyrius-polyomino) and this step does not `--verify`
+        # against it.
         run: cyrius deps
 
       - name: Build
@@ -190,8 +194,8 @@ jobs:
         # On the pinned toolchain a file-scope `var name[N]` reserves N SLOTS
         # (N*8 bytes) in .bss — not N bytes — so the 64KB bound is N >= 8192,
         # not N >= 65536. Flags any literal-sized array at or above that.
-        # (encom's largest are _ai_*[4800] = 38,400 bytes and lc_grid, all
-        # file-scope statics in .bss rather than stack frames, well under it.)
+        # (encom's largest is lc_grid[4800] = 38,400 bytes, a file-scope static in
+        # .bss rather than a stack frame, well under it.)
         run: |
           BIG=$(grep -rnoE 'var [A-Za-z_][A-Za-z0-9_]*\[[0-9]+\]' src/ | awk -F'[][]' '$2+0 >= 8192')
           if [ -n "$BIG" ]; then

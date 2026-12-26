@@ -1,5 +1,5 @@
 # encom-hits -- types and constants
-# Shared across all four games. Neon palette, screen dimensions, game IDs.
+# Shared across all six games. Neon palette, screen dimensions, game IDs.
 
 # Screen
 enum Screen {

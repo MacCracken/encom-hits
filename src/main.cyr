@@ -8,7 +8,7 @@
 # Run:   ./build/encom-hits          (play)
 #        ./build/encom-hits --ppm    (write the 14 reference screens to /tmp)
 
-# stdlib deps resolved via cyrius.cyml -- string, alloc, syscalls, vec, assert
+# stdlib deps resolved via cyrius.cyml -- string, alloc and syscalls are
 # auto-prepended (run `cyrius deps` once to vendor lib/)
 
 include "src/types.cyr"
@@ -151,7 +151,7 @@ fn main() {
 
     # Read command line to check for --ppm flag
     var ppm_mode = 0;
-    var cmd_fd = syscall(SYS_OPEN, "/proc/self/cmdline", 0, 0);
+    var cmd_fd = sys_open("/proc/self/cmdline", 0, 0);
     if (cmd_fd >= 0) {
         var cmd_len = syscall(SYS_READ, cmd_fd, &_cmd_buf, 512);
         syscall(SYS_CLOSE, cmd_fd);

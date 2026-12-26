@@ -6,6 +6,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.8.4] — 2026-12-24
+
+Cyrius 6.7.18 → 6.7.24. The games' frames take 18–32% less time in the benchmark and the binary is half the size. No game rule and no pixel changed: all 28 reference frames match, and the 8 suites pass their 160 assertions unchanged. The play-test that was planned as 0.8.4 is now 0.8.5.
+
+### Changed
+- **Toolchain 6.7.18 → 6.7.24.** `cyrius.lock` was regenerated from a clean resolve.
+- **The x86_64 binary went from 214,616 to 104,144 bytes** (aarch64 267,704 → 198,352). 6.7.24 no longer writes file-scope variables that start at zero into the file, which alone gives 125,088 (198,816). The rest is the next item.
+- **`assert` and `bench` are listed under `[test]` in `cyrius.cyml`.** `assert` was a dependency of the game, with `vec` for the formatter it includes, and rode along in the binary as unused code. `bench` was not listed at all, so `cyrius.lock` did not cover it. `cyrius deps` now vendors 21 files (was 19).
+- **`src/engine.cyr` has no syscall number of its own any more.** `SYS_CLOCK_GETTIME` comes from the stdlib, which has it since 6.7.22, and files are opened with the stdlib's `sys_open`. The files opened, their flags and the terminal and signal calls are the same as in 0.8.3, compared with `qemu -strace` on x86_64 and aarch64. The one number left in `src/` is `rt_sigaction` in `input.cyr`, for which the stdlib has no name.
+- **`SCREEN_W * (SCREEN_H * 4)` is `SCREEN_W * SCREEN_H * 4` again**, here and with a 3, in the sources, tests and benchmark. The brackets worked around a compiler fault that was fixed in 6.1.37. Without them the size is one constant in the binary instead of a multiplication.
+
+### Performance
+- Frame times from `cyrius bench benches/frame.bcyr`: 0.8.3 as released (built by 6.7.18) against 0.8.4, best of nine alternating rounds. None of the timed loops changed, so the gain is the compiler's. The machine was busy with other work and the 0.8.3 column is about twice what its own release measured, so compare the two columns here, not this table with the one below. A "frame" is that game's render plus glow over a busy mid-run state.
+
+  | Benchmark | 0.8.3 | 0.8.4 | Change |
+  |---|---:|---:|---:|
+  | Light Cycles frame | 1,504 µs | 1,020 µs | −32% |
+  | Grid Bugs frame | 904 µs | 648 µs | −28% |
+  | Battle Tanks frame | 597 µs | 439 µs | −26% |
+  | MCP Cone frame | 588 µs | 452 µs | −23% |
+  | Interceptors frame | 336 µs | 271 µs | −19% |
+  | Disc Arena frame | 385 µs | 314 µs | −18% |
+  | Glow on a black frame (fixed cost) | 311 µs | 231 µs | −26% |
+  | Tanks A* search, corner to corner | 143 µs | 116 µs | −19% |
+  | Light Cycles lookahead | 1.7 µs | 1.2 µs | −32% |
+  | `engine_blit`, 2560×1440 panel | 4.38 ms | 3.07 ms | −30% |
+
+- **The three hand-written loops that stand in for `memset` and `memcpy` stay.** They were written because the stdlib's were byte loops, and since 6.7.19 those move 8 bytes at a time. Measured again on 6.7.24, the stdlib still takes 1.3 times as long to clear the screen and to reset the A* arrays, and 1.6 times as long to copy the rows of a 1440p blit. The comments now give these figures instead of the old ones.
+
+### Fixed
+- **CI and release: a failed download of the toolchain installer now fails that step.** Both workflows piped `curl` into `sh`. When the download fails, `sh` runs an empty script and succeeds, and the job stopped a step later at `cyrius: not found`. They now download with retries, then run the file.
+- **Comments and docs that had become wrong:**
+  - Four comments said an array inside a function reserves one 8-byte slot. `var X[N]` there reserves N bytes; at file scope it is N slots.
+  - The CI note on large buffers still named the A* arrays that 0.8.3 cut to 192 cells. The largest array is `lc_grid`.
+  - The roadmap and CLAUDE.md had MCP Voice waiting for shravan and naad to be ported. Both are in Cyrius now. kiran and joshua, which Disc Wars and THE GRID need, are still Rust.
+
+### Notes
+- **End to end:** the 0.8.3 and 0.8.4 binaries ran on a pseudo-terminal with `/dev/fb0` masked, and 0.8.4 also as aarch64 under qemu. All refuse a stdin that is no terminal, start all six games, draw 60 frames in a second, and restore the terminal after Q, Ctrl+C and each of SIGHUP, SIGINT, SIGQUIT, SIGTERM and SIGSEGV. The aarch64 build also passes all 28 frames and all 8 suites under qemu. The `/dev/fb0` present path itself still needs the play-test on a real console.
+- **A raw x86_64 `writev` (20) still builds for aarch64 without a warning on 6.7.24** and runs as `epoll_create1`, and the stdlib has no `writev`. The CI note on the aarch64 gate and the roadmap's present-path item stand.
+
 ## [0.8.3] — 2026-11-07
 
 The P(-1) sweep: a full pass over `src/` for correctness, memory safety, input hardening, dead code, performance, robustness and regression cover. Every fix below was reproduced first: as a failing test, or end to end against the 0.8.2 binary on a pseudo-terminal. Every refactor was shown to change nothing. Most of the defects were in keyboard input, and none could be seen in the headless `--ppm` frames.

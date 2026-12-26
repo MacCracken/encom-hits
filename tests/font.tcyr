@@ -47,7 +47,7 @@ fn sig(ch) {
 
 fn main(): i64 {
     alloc_init();
-    fb = alloc(SCREEN_W * (SCREEN_H * 4));
+    fb = alloc(SCREEN_W * SCREEN_H * 4);
 
     var missing = 0;
     var ch = 65;

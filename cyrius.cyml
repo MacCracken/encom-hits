@@ -5,7 +5,7 @@ description = "ENCOM's Hits — retro arcade game collection in Cyrius. Six game
 license = "GPL-3.0-only"
 repository = "https://github.com/MacCracken/encom-hits"
 language = "cyrius"
-cyrius = "6.7.18"
+cyrius = "6.7.24"
 
 [build]
 entry = "src/main.cyr"
@@ -15,39 +15,42 @@ output = "build/encom-hits"
 # line/arc/polygon (no engine, GPU, or physics deps on the critical path).
 # Same retro-port-in-Cyrius pattern as cyrius-doom / cyrius-polyomino / cyrius-bb.
 #
-# `syscalls` is listed because the game takes its SYS_* numbers and O_* flags
-# from it (src/engine.cyr declares only SYS_OPEN and SYS_CLOCK_GETTIME, which the
-# stdlib does not provide on every target) and calls the `syscall` builtin
-# directly. Until 0.8.2 encom carried its own x86_64 copies instead, which
-# override the stdlib's per-target values, so an aarch64 build issued getxattr
-# for lseek and lost O_NOFOLLOW. Listing it changes nothing in the closure:
-# `alloc` and `assert` already include it.
+# `syscalls` is listed because the game takes its SYS_* numbers, its O_* flags
+# and sys_open from it, and calls the `syscall` builtin directly. The one number
+# of its own is rt_sigaction (src/input.cyr, one value per architecture), which
+# the stdlib has no name for. Until 0.8.2 encom carried x86_64 copies of the
+# others, which override the stdlib's per-target values, so an aarch64 build
+# issued getxattr for lseek and lost O_NOFOLLOW. Listing it changes nothing in
+# the closure: `alloc` already includes it.
 #
-# The transitive closure was 17 files on 6.5.36 / 6.6.2 (9 on 6.0.52). Since
-# 6.6.20 it is 19 (still 19 on 6.7.18): `alloc` also names lib/poison.cyr and
-# lib/alloc_cx.cyr, both behind #ifdef (CYRIUS_POISON / CYRIUS_TARGET_CX) and so
-# compiled out of this build; `cyrius deps` vendors them because it follows
-# includes without evaluating #ifdef. `cyrius deps` also writes cyrius.lock
-# (sha256 per vendored file + toolchain version) for stdlib-only projects. The
-# runtime surface encom actually calls is still tiny: alloc (allocation) +
-# string (memcpy/memset) + the syscall constants. Every glyph is hand-rendered
-# via the 3x5 bitmap font, so the game code itself never touches the variadic
-# formatter.
+# The runtime surface encom actually calls is tiny: alloc (allocation) + string
+# (memcpy/memset/strlen) + the syscall layer. Every glyph is hand-rendered via
+# the 3x5 bitmap font, so the game code itself never touches the formatter.
 #
-# `assert` backs the tcyr unit suite and pulls `fmt` transitively (it prints
-# assertion counts via fmt_int); `fmt`'s variadic path in turn references
-# vec_get, so `vec` is listed to keep that symbol resolved and the build
-# warning-free. Both ride along as dead code in the main binary (DCE NOPs them).
+# `cyrius deps` vendors 21 files on 6.7.24: these three modules and what they
+# include, plus the two under [test] and what those include. It follows includes
+# without evaluating #ifdef, so the files for other targets (alloc_agnos.cyr,
+# syscalls_windows.cyr, ...) and for options that are off (poison.cyr) are
+# vendored too, and compiled out of this build. It also writes cyrius.lock: a
+# sha256 per vendored file and the toolchain version.
 #
 # Order matters — Cyrius is single-pass; deps are prepended as includes, so
 # `string`/`alloc` must precede anything using strlen/alloc/memcpy/memset.
 [deps]
-stdlib = ["string", "alloc", "syscalls", "vec", "assert"]
+stdlib = ["string", "alloc", "syscalls"]
+
+# Only for `cyrius test` and `cyrius bench`; never compiled into the game.
+# `assert` backs the tests/*.tcyr suites, `bench` backs benches/frame.bcyr.
+# Until 0.8.4 `assert` was listed above, with `vec` for the formatter that it
+# includes, and rode along in the game binary as unused code (21 KB on 6.7.24).
+[test]
+stdlib = ["assert", "bench"]
 
 # Earmarked external deps — dormant until their milestone, kept commented so
 # the build stays warning-free (an unused dep just adds link warnings + weight).
 #
-# vani — audio device I/O (MCP Voice phase). Cyrius-native; latest tag 1.2.2.
+# vani — audio device I/O (MCP Voice phase). Cyrius-native; 1.3.2 is the release
+# cyrius 6.7.24 bundles.
 # Note the route below is NOT what the sister projects settled on: none of them
 # resolves vani as a git dep any more. cyrius-doom, cyrius-polyomino and
 # cyrius-bb each commit the single-file `core` profile (vani's
@@ -57,5 +60,5 @@ stdlib = ["string", "alloc", "syscalls", "vec", "assert"]
 # this block stays commented and unresolved.
 # [deps.vani]
 # git = "https://github.com/MacCracken/vani.git"
-# tag = "1.2.2"
+# tag = "1.3.2"
 # modules = ["dist/vani-core.cyr"]

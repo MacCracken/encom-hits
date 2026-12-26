@@ -28,7 +28,7 @@ var _surf = 0;
 
 # A 320x240 BGRX source in which every pixel is a distinct value.
 fn make_surface() {
-    _surf = alloc(SCREEN_W * (SCREEN_H * 4));
+    _surf = alloc(SCREEN_W * SCREEN_H * 4);
     var i = 0;
     while (i < SCREEN_W * SCREEN_H) {
         store32(_surf + i * 4, (i * 2654435761) & 0x00FFFFFF);

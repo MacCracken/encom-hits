@@ -167,7 +167,7 @@ fn test_title_card_runs_down(): i64 {
 
 fn main(): i64 {
     alloc_init();
-    fb = alloc(SCREEN_W * (SCREEN_H * 4));
+    fb = alloc(SCREEN_W * SCREEN_H * 4);
     test_lightcycles_arrows_steer_p1();
     test_play_step_cadence();
     test_menu_launch_from_bytes();

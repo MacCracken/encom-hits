@@ -17,7 +17,7 @@ fn scores_load() {
     # a file the user can see but the attacker cannot. The clamp below already
     # bounds whatever bytes arrive, so a hostile file cannot do worse than set
     # implausible high scores.
-    var fd = syscall(SYS_OPEN, "scores.dat", O_NOFOLLOW, 0);
+    var fd = sys_open("scores.dat", O_NOFOLLOW, 0);
     if (fd < 0) { return 0; }
     # A short read leaves the remaining slots at their .bss zero, which the
     # clamp accepts; nothing here depends on reading all 48 bytes.
@@ -40,7 +40,7 @@ fn scores_save() {
     # directory the game was launched from. Without this, running the binary
     # from a directory someone else can write to lets them plant a symlink named
     # scores.dat and have this process truncate the target. Mode 384 = 0600.
-    var fd = syscall(SYS_OPEN, "scores.dat", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 384);
+    var fd = sys_open("scores.dat", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 384);
     if (fd < 0) { return 0; }
     syscall(SYS_WRITE, fd, &_scores, 48);
     syscall(SYS_CLOSE, fd);

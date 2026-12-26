@@ -8,23 +8,15 @@
 # Syscall numbers and open(2) flags come from the vendored stdlib
 # (lib/syscalls.cyr, listed in cyrius.cyml [deps].stdlib), which selects the
 # right values per target: SYS_READ/WRITE/CLOSE/IOCTL/NANOSLEEP/LSEEK,
-# O_RDWR/WRONLY/CREAT/TRUNC/NOFOLLOW and CLOCK_MONOTONIC. Do NOT redeclare
-# them here. Until 0.8.2 this file carried its own x86_64 copies, and a local
-# definition overrides the stdlib's ("last definition wins"), so an aarch64
-# build silently issued getxattr instead of lseek (the /dev/fb0 present path
-# froze after one frame), and O_NOFOLLOW (x86_64 1 << 17) arrived as
-# O_LARGEFILE, dropping the symlink refusal on every file the game creates.
-#
-# Only the two numbers the stdlib does not provide on every target stay local.
-# Both are x86_64 numbers; the aarch64 backend's syscall translation maps them
-# (open 2 -> openat with AT_FDCWD, clock_gettime 228 -> 113), confirmed with
-# `qemu-aarch64 -strace`.
-#   SYS_OPEN          — stdlib defines it on x86_64 only (aarch64 has no open(2))
-#   SYS_CLOCK_GETTIME — not in the stdlib on any target
-enum Sys {
-    SYS_OPEN = 2;
-    SYS_CLOCK_GETTIME = 228;
-}
+# SYS_CLOCK_GETTIME (since cyrius 6.7.22), O_RDWR/WRONLY/CREAT/TRUNC/NOFOLLOW
+# and CLOCK_MONOTONIC. Files are opened with sys_open, because aarch64 has
+# openat(2) but no open(2). Do NOT redeclare any of them here. Until 0.8.2 this
+# file carried its own x86_64 copies, and a local definition overrides the
+# stdlib's ("last definition wins"), so an aarch64 build silently issued
+# getxattr instead of lseek (the /dev/fb0 present path froze after one frame),
+# and O_NOFOLLOW (x86_64 1 << 17) arrived as O_LARGEFILE, dropping the symlink
+# refusal on every file the game creates. The last two copies, SYS_OPEN and
+# SYS_CLOCK_GETTIME, went in 0.8.4.
 
 # Linux framebuffer geometry probe.
 # The real panel's scanline pitch (line_length) is almost never
@@ -78,8 +70,9 @@ var _frame_start_s = 0;
 var _frame_start_ns = 0;
 var _target_ns = 16666667;  # 60fps = 16.667ms
 
-# timespec scratch buffers — must be file-scope: a function-local `var X[N]`
-# reserves only one 8-byte slot, so a 16-byte timespec would smash the frame.
+# timespec scratch buffers, 16 bytes each. File-scope, where `var X[N]` is N
+# 8-byte slots; in a function the same line reserves N bytes, so `var ts[2]`
+# there would be too small and the kernel would write past it.
 # Each is written and consumed within a single call; none of these functions
 # recurses or runs from a signal handler, so one static apiece is safe.
 var _engine_ts[2];        # engine_tick_begin
@@ -94,10 +87,7 @@ var _ppm_buf = 0;
 
 fn engine_init() {
     # Allocate BGRA framebuffer: 320 * 240 * 4 = 307200 bytes
-    # NOTE: the right-nested grouping worked around a cyrius 6.0.x mis-fold of a
-    # chained `enum * enum * literal` (it dropped the first factor → 960, not
-    # 307200). Fixed upstream in cyrius 6.1.37; kept as-is on the pinned toolchain.
-    _fb_size = SCREEN_W * (SCREEN_H * 4);
+    _fb_size = SCREEN_W * SCREEN_H * 4;
     _fb_ptr = alloc(_fb_size);
     # alloc() returns 0 when the heap cannot grow (e.g. under a tight ulimit -v).
     # Without this the very next statement memsets 307,200 bytes at address 0.
@@ -107,7 +97,7 @@ fn engine_init() {
     memset(_fb_ptr, 0, _fb_size);
 
     # Try to open /dev/fb0 for direct display
-    _fb_fd = syscall(SYS_OPEN, "/dev/fb0", O_RDWR, 0);
+    _fb_fd = sys_open("/dev/fb0", O_RDWR, 0);
     if (_fb_fd < 0) {
         _fb_fd = 0 - 1;  # mark as unavailable
     } else {
@@ -116,7 +106,7 @@ fn engine_init() {
 
     # Allocate PPM buffer for fallback path (avoids per-frame alloc leak).
     # Without it the fallback and --ppm would convert into address 0.
-    _ppm_buf = alloc(SCREEN_W * (SCREEN_H * 3));
+    _ppm_buf = alloc(SCREEN_W * SCREEN_H * 3);
     if (_ppm_buf == 0) { return 0; }
 
     _fb_ready = 1;
@@ -312,11 +302,11 @@ fn engine_blit() {
         }
         # Replicate the just-built row to fill the vertical scale block.
         #
-        # Word-wise, not memcpy: the vendored stdlib memcpy is a byte-at-a-time
-        # loop (lib/string.cyr, ~32 instructions per BYTE), and this call sits
-        # inside the per-row loop. On a 2560x1440 panel (scale 6) that measured
-        # 15.1 ms per frame on its own — the whole 16.67 ms budget — so the
-        # display path could not hold 60fps on an ordinary monitor.
+        # Our own loop, not memcpy. Before cyrius 6.7.19 the stdlib's memcpy was
+        # a byte loop, and the copies alone took 15.1 ms per frame on a 2560x1440
+        # panel (scale 6), nearly the whole 16.67 ms budget. It now moves 8 bytes
+        # per pass; this loop moves 32 and is still the faster one: 2.3 ms
+        # against 3.8 ms for that panel's 1,200 copied rows (cyrius 6.7.24).
         #
         # The regions never overlap (dst sits ry >= 1 whole pitches below src),
         # so a forward copy is correct. Four words per pass while 32 bytes
@@ -368,7 +358,7 @@ fn engine_write_ppm_to(path) {
     # kernels also refuse that via fs.protected_symlinks, but that is a sysctl
     # someone else controls — this is ours. O_EXCL is deliberately NOT used: the
     # fallback legitimately rewrites the same path repeatedly.
-    var fd = syscall(SYS_OPEN, path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 384);
+    var fd = sys_open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 384);
     if (fd < 0) { return 0; }
 
     # PPM header: P6\n320 240\n255\n
@@ -388,7 +378,7 @@ fn engine_write_ppm_to(path) {
         j = j + 3;
     }
 
-    syscall(SYS_WRITE, fd, _ppm_buf, SCREEN_W * (SCREEN_H * 3));
+    syscall(SYS_WRITE, fd, _ppm_buf, SCREEN_W * SCREEN_H * 3);
     syscall(SYS_CLOSE, fd);
     return 0;
 }

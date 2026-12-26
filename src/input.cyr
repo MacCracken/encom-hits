@@ -96,8 +96,8 @@ var _in_state = 0;
 var _in_csi_len = 0;     # bytes seen since ESC [
 var _in_esc_polls = 0;   # frame ends since the sequence's ESC
 
-# One read's worth of input. File-scope: a function-local array reserves one
-# 8-byte slot on this toolchain, and this holds IN_POLL_MAX bytes.
+# One read's worth of input, IN_POLL_MAX bytes. File-scope, where `var X[N]` is
+# N 8-byte slots; in a function it would be 8 bytes.
 var _in_buf[8];
 
 # A sequence's final byte: A/B/C/D are the arrows, whatever modifiers the
